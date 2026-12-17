@@ -1,0 +1,37 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+
+  .leaflet-container {
+    font-family: 'Inter', system-ui, sans-serif;
+    z-index: 10;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-navy-900 px-4 py-2.5 text-sm font-medium text-white shadow-subtle transition hover:bg-navy-800 focus:outline-none focus:ring-2 focus:ring-arctic-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-urgent {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-urgent-600 px-4 py-2.5 text-sm font-semibold text-white shadow-subtle transition hover:bg-urgent-700 focus:outline-none focus:ring-2 focus:ring-urgent-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-glacier-200 bg-white px-4 py-2.5 text-sm font-medium text-glacier-900 shadow-subtle transition hover:bg-glacier-100 focus:outline-none focus:ring-2 focus:ring-arctic-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .panel {
+    @apply rounded-xl border border-glacier-200 bg-white shadow-card;
+  }
+
+  .input-field {
+    @apply w-full rounded-lg border border-glacier-200 bg-white px-3.5 py-2.5 text-sm text-glacier-900 placeholder:text-glacier-500 focus:border-arctic-500 focus:outline-none focus:ring-2 focus:ring-arctic-500/20;
+  }
+}
