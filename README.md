@@ -73,9 +73,4 @@ Password for all seeded roles: `FrostlineDemo!2026`
 - 🏠 **Provider:** `provider@frostline.demo`
 - 🛡️ **Admin EOC:** `admin@frostline.demo`
 
----
 
-## 📚 Documentation
-
-- 🏗️ [Architecture & AWS Integration Guide](docs/ARCHITECTURE.md)
-- 📋 [Implementation & Integration Report](docs/PROGRESS_REPORT.md)
