@@ -32,7 +32,11 @@ export function errorHandler(err, req, res, _next) {
   }
 
   if (env.nodeEnv !== 'test') {
-    console.error(`[Frostline Error] ${statusCode} - ${message}`, err.stack || '');
+    console.error('[Frostline] Request failed', {
+      requestId: req.requestId,
+      statusCode,
+      errorCategory: err.name || 'unknown',
+    });
   }
 
   res.status(statusCode).json({

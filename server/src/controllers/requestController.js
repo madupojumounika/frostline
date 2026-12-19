@@ -16,6 +16,8 @@ import { storageService } from '../services/cloud/storageService.js';
 import { notificationService } from '../services/cloud/notificationService.js';
 import { eventBusService } from '../services/cloud/eventBusService.js';
 import { recordActivity } from '../services/auditService.js';
+import { classifyCitizenRequest } from '../services/cloud/bedrockService.js';
+import { APPLICATION_EVENTS } from '../services/cloud/eventBusService.js';
 
 export const createEmergencyRequest = asyncHandler(async (req, res) => {
   const {
@@ -34,6 +36,8 @@ export const createEmergencyRequest = asyncHandler(async (req, res) => {
   } = req.body;
 
   let attachmentUrl = null;
+  let attachmentKey = null;
+  let attachmentMetadata = null;
   if (req.file) {
     const uploaded = await storageService.uploadFile({
       buffer: req.file.buffer,
@@ -42,27 +46,57 @@ export const createEmergencyRequest = asyncHandler(async (req, res) => {
       folder: 'requests',
     });
     attachmentUrl = uploaded.url;
+    attachmentKey = uploaded.key;
+    attachmentMetadata = {
+      provider: uploaded.provider,
+      mimeType: uploaded.mimeType,
+      sizeBytes: uploaded.size,
+      originalName: req.file.originalname,
+    };
   }
 
-  const requestDoc = await EmergencyRequest.create({
-    citizenId: req.user._id,
-    category,
-    peopleCount,
-    urgency,
-    status: 'submitted',
-    location: {
-      type: 'Point',
-      coordinates: [lng, lat],
-      address,
-      city,
-      region,
-    },
+  const aiClassification = await classifyCitizenRequest({
     description,
+    peopleCount,
+    category,
     requiredSupplies: requiredSupplies || {},
-    contactName,
-    contactPhone,
-    attachmentUrl,
   });
+
+  let requestDoc;
+  try {
+    requestDoc = await EmergencyRequest.create({
+      citizenId: req.user._id,
+      category,
+      peopleCount,
+      urgency,
+      status: 'submitted',
+      location: {
+        type: 'Point',
+        coordinates: [lng, lat],
+        address,
+        city,
+        region,
+      },
+      description,
+      requiredSupplies: requiredSupplies || {},
+      contactName,
+      contactPhone,
+      attachmentUrl,
+      attachmentKey,
+      attachmentMetadata,
+      aiClassification,
+      statusTimeline: [{
+        status: 'submitted',
+        actorId: req.user._id,
+        note: 'Citizen submitted the request.',
+      }],
+    });
+  } catch (error) {
+    if (attachmentKey) {
+      await storageService.deleteFile(attachmentKey).catch(() => {});
+    }
+    throw error;
+  }
 
   const matchResult = await evaluateMatchesForRequest(requestDoc);
   if (matchResult.recommended) {
@@ -81,6 +115,20 @@ export const createEmergencyRequest = asyncHandler(async (req, res) => {
     }));
     requestDoc.status = 'matched';
     await requestDoc.save();
+  } else if (matchResult.evaluatedCount > 0) {
+    requestDoc.aiClassification = {
+      ...requestDoc.aiClassification,
+      needsHumanReview: true,
+    };
+    await requestDoc.save();
+  }
+
+  if (requestDoc.status === 'matched') {
+    await eventBusService.publishApplicationEvent(APPLICATION_EVENTS.statusUpdated, {
+      requestId: requestDoc._id.toString(),
+      status: requestDoc.status,
+      timestamp: new Date().toISOString(),
+    });
   }
 
   const admins = await User.find({ role: ROLES.ADMIN, isActive: true }).select('_id');
@@ -123,10 +171,16 @@ export const createEmergencyRequest = asyncHandler(async (req, res) => {
     }
   }
 
-  await eventBusService.publish('request.created', {
+  await eventBusService.publishApplicationEvent(APPLICATION_EVENTS.reported, {
     requestId: requestDoc._id.toString(),
+    status: requestDoc.status,
     urgency,
     category,
+  });
+  await eventBusService.publishApplicationEvent(APPLICATION_EVENTS.classified, {
+    requestId: requestDoc._id.toString(),
+    status: requestDoc.status,
+    timestamp: new Date().toISOString(),
   });
 
   const populated = await EmergencyRequest.findById(requestDoc._id)
@@ -138,6 +192,25 @@ export const createEmergencyRequest = asyncHandler(async (req, res) => {
     request: populated,
     matching: matchResult,
   });
+});
+
+export const getRequestAttachmentUrl = asyncHandler(async (req, res) => {
+  const requestDoc = await EmergencyRequest.findById(req.params.id).select(
+    'citizenId attachmentKey'
+  );
+  if (!requestDoc) throw new ApiError(404, 'Emergency request not found.');
+
+  const isOwner = requestDoc.citizenId.toString() === req.user._id.toString();
+  const isCoordinator = [ROLES.ADMIN, ROLES.PROVIDER, ROLES.VOLUNTEER].includes(req.user.role);
+  if (!isOwner && !isCoordinator) {
+    throw new ApiError(403, 'You are not authorized to access this attachment.');
+  }
+  if (!requestDoc.attachmentKey) {
+    throw new ApiError(404, 'No attachment is stored for this request.');
+  }
+
+  const url = await storageService.getReadUrl(requestDoc.attachmentKey);
+  res.json({ success: true, url, expiresIn: 300 });
 });
 
 export const listEmergencyRequests = asyncHandler(async (req, res) => {
@@ -318,7 +391,17 @@ export const updateRequestStatus = asyncHandler(async (req, res) => {
   if (notes) {
     requestDoc.resolutionNotes = notes;
   }
+  requestDoc.statusTimeline.push({
+    status: requestDoc.status,
+    actorId: req.user._id,
+    note: notes || `Status changed to ${requestDoc.status}.`,
+  });
   await requestDoc.save();
+  await eventBusService.publishApplicationEvent(APPLICATION_EVENTS.statusUpdated, {
+    requestId: requestDoc._id.toString(),
+    status: requestDoc.status,
+    timestamp: new Date().toISOString(),
+  });
 
   if (['resolved', 'cancelled'].includes(requestDoc.status)) {
     const activeAssignments = await Assignment.find({

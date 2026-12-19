@@ -30,8 +30,19 @@ const notificationSchema = new mongoose.Schema(
     },
     channel: {
       type: String,
-      enum: ['in_app', 'sms_pending', 'email_pending'],
+      enum: ['in_app', 'sns', 'email', 'sms', 'sms_pending', 'email_pending'],
       default: 'in_app',
+    },
+    deliveryStatus: {
+      type: String,
+      enum: ['not_requested', 'pending', 'delivered', 'test_mode', 'failed'],
+      default: 'not_requested',
+      index: true,
+    },
+    deliveryError: {
+      type: String,
+      default: '',
+      maxlength: 500,
     },
     isRead: {
       type: Boolean,

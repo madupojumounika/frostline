@@ -62,6 +62,19 @@ npm run dev
 ```
 Open `http://localhost:5173`.
 
+## AWS integrations
+
+Frostline uses the AWS default credential provider chain on the server. Local
+development defaults to local storage, in-app notifications, and a local
+event bus. AWS settings are documented in `server/.env.example`.
+
+- Bedrock: set `BEDROCK_MODEL_ID` and `AWS_REGION`
+- S3: set `STORAGE_PROVIDER=s3` and `S3_BUCKET_NAME`
+- EventBridge: set `EVENT_BUS_PROVIDER=eventbridge` and `EVENT_BUS_NAME`
+- SNS: set `NOTIFICATION_PROVIDER=sns` and `SNS_TOPIC_ARN`
+
+Do not place AWS credentials or server-only variables in `VITE_*` variables.
+
 ---
 
 ## 🧪 Demo Accounts (Simulated Dataset)

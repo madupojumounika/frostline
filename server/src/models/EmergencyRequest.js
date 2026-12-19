@@ -179,6 +179,98 @@ const emergencyRequestSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    aiClassification: {
+      source: {
+        type: String,
+        enum: ['bedrock', 'fallback', 'unavailable'],
+        default: 'unavailable',
+      },
+      resourceTypes: {
+        type: [String],
+        default: [],
+      },
+      quantities: {
+        type: mongoose.Schema.Types.Mixed,
+        default: {},
+      },
+      summary: {
+        type: String,
+        default: '',
+        maxlength: 500,
+      },
+      advisoryUrgency: {
+        type: String,
+        enum: ['low', 'medium', 'high', 'critical'],
+        default: 'medium',
+      },
+      severity: {
+        type: String,
+        enum: ['Low', 'Medium', 'High', 'Critical'],
+        default: 'Medium',
+      },
+      category: {
+        type: String,
+        default: 'other',
+      },
+      explanation: {
+        type: String,
+        default: '',
+        maxlength: 500,
+      },
+      requiredResources: {
+        type: [String],
+        default: [],
+      },
+      responsePriority: {
+        type: String,
+        enum: ['immediate', 'high', 'routine'],
+        default: 'routine',
+      },
+      priority: {
+        type: String,
+        enum: ['Low', 'Medium', 'High', 'Critical'],
+        default: 'Medium',
+      },
+      recommendedAction: {
+        type: String,
+        default: '',
+        maxlength: 500,
+      },
+      suggestedDepartment: {
+        type: String,
+        default: '',
+        maxlength: 120,
+      },
+      confidence: {
+        type: Number,
+        min: 0,
+        max: 1,
+        default: null,
+      },
+      needsHumanReview: {
+        type: Boolean,
+        default: false,
+      },
+    },
+    attachmentKey: {
+      type: String,
+      default: null,
+    },
+    attachmentMetadata: {
+      provider: { type: String, enum: ['local', 's3'], default: 'local' },
+      mimeType: { type: String, default: null },
+      sizeBytes: { type: Number, default: 0, min: 0 },
+      originalName: { type: String, default: null, maxlength: 255 },
+    },
+    statusTimeline: {
+      type: [{
+        status: { type: String, enum: REQUEST_STATUSES, required: true },
+        at: { type: Date, default: Date.now },
+        actorId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+        note: { type: String, default: '', maxlength: 500 },
+      }],
+      default: [],
+    },
   },
   {
     timestamps: true,

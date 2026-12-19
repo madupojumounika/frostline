@@ -1,0 +1,18 @@
+[Unit]
+Description=Frostline Express and Socket.IO server
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/frostline/frostline-main/server
+ExecStart=/usr/bin/node src/server.js
+Restart=always
+RestartSec=5
+Environment=NODE_ENV=production
+EnvironmentFile=/opt/frostline/frostline-main/server/.env
+User=frostline
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

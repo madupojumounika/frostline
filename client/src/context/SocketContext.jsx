@@ -5,7 +5,7 @@ import { useAuth } from './AuthContext';
 import { useToast } from './ToastContext';
 
 const SocketContext = createContext({ socket: null, connected: false });
-const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000';
+const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://127.0.0.1:5000';
 
 export function SocketProvider({ children }) {
   const { token, user } = useAuth();

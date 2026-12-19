@@ -60,6 +60,11 @@ export default function RequestDetailPage() {
   const mapCenter = reqDoc?.location?.coordinates
     ? [reqDoc.location.coordinates[1], reqDoc.location.coordinates[0]]
     : [44.9778, -93.265];
+  const attachmentQuery = useQuery({
+    queryKey: ['request-attachment', id],
+    queryFn: async () => (await api.get(`/requests/${id}/attachment`)).data,
+    enabled: Boolean(reqDoc?.attachmentKey),
+  });
 
   return (
     <DashboardLayout
@@ -146,6 +151,78 @@ export default function RequestDetailPage() {
                 <p className="mt-1 text-navy-900">{reqDoc.description}</p>
               </div>
             </div>
+            {reqDoc.attachmentKey && (
+              <div className="rounded-lg border border-glacier-200 p-3 text-xs">
+                <p className="font-semibold text-navy-900">Emergency evidence</p>
+                {attachmentQuery.isLoading ? (
+                  <p className="mt-2 text-glacier-500">Loading authorized evidence...</p>
+                ) : attachmentQuery.error ? (
+                  <p className="mt-2 text-rose-700">Evidence could not be authorized.</p>
+                ) : attachmentQuery.data?.url ? (
+                  <img
+                    src={attachmentQuery.data.url}
+                    alt="Emergency evidence"
+                    className="mt-2 max-h-64 w-full rounded-lg object-contain"
+                  />
+                ) : null}
+              </div>
+            )}
+            {reqDoc.aiClassification && (
+              <div className={`rounded-lg border p-3.5 text-xs ${
+                reqDoc.aiClassification.needsHumanReview
+                  ? 'border-amber-300 bg-amber-50'
+                  : 'border-arctic-200 bg-arctic-50/40'
+              }`}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-navy-900">
+                    AI request classification
+                  </span>
+                  <span className="rounded bg-white px-2 py-1 font-mono text-[10px] uppercase text-glacier-600">
+                    {reqDoc.aiClassification.source}
+                  </span>
+                </div>
+                <p className="mt-1 text-glacier-700">
+                  {reqDoc.aiClassification.summary || 'No classification summary available.'}
+                </p>
+                <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                  {reqDoc.aiClassification.category && (
+                    <p><span className="font-semibold">Category:</span> {CATEGORY_LABELS[reqDoc.aiClassification.category] || reqDoc.aiClassification.category}</p>
+                  )}
+                  {reqDoc.aiClassification.severity && (
+                    <p><span className="font-semibold">Advisory severity:</span> {reqDoc.aiClassification.severity}</p>
+                  )}
+                  {reqDoc.aiClassification.responsePriority && (
+                    <p><span className="font-semibold">Priority:</span> {reqDoc.aiClassification.responsePriority}</p>
+                  )}
+                  {reqDoc.aiClassification.priority && (
+                    <p><span className="font-semibold">AI priority:</span> {reqDoc.aiClassification.priority}</p>
+                  )}
+                  {reqDoc.aiClassification.suggestedDepartment && (
+                    <p><span className="font-semibold">Suggested department:</span> {reqDoc.aiClassification.suggestedDepartment}</p>
+                  )}
+                  {typeof reqDoc.aiClassification.confidence === 'number' && (
+                    <p><span className="font-semibold">Confidence:</span> {Math.round(reqDoc.aiClassification.confidence * 100)}%</p>
+                  )}
+                </div>
+                {reqDoc.aiClassification.requiredResources?.length > 0 && (
+                  <p className="mt-2">
+                    <span className="font-semibold">Required resources:</span>{' '}
+                    {reqDoc.aiClassification.requiredResources.join(', ')}
+                  </p>
+                )}
+                {reqDoc.aiClassification.recommendedAction && (
+                  <p className="mt-2">
+                    <span className="font-semibold">Recommended response:</span>{' '}
+                    {reqDoc.aiClassification.recommendedAction}
+                  </p>
+                )}
+                {reqDoc.aiClassification.needsHumanReview && (
+                  <p className="mt-1 font-semibold text-amber-800">
+                    Human review required. Emergency services have not been contacted.
+                  </p>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="grid gap-6 lg:grid-cols-12">
@@ -250,6 +327,31 @@ export default function RequestDetailPage() {
                 requests={[reqDoc]}
                 centers={mapCenters}
               />
+              {reqDoc.statusTimeline?.length > 0 && (
+                <div className="panel mt-4 p-5 text-xs">
+                  <p className="font-semibold text-navy-900">Status timeline</p>
+                  <div className="mt-3 space-y-2">
+                    {[...reqDoc.statusTimeline].reverse().map((entry, index) => (
+                      <div
+                        key={`${entry.status}-${entry.at}-${index}`}
+                        className="flex items-start justify-between gap-3 border-b border-glacier-100 pb-2 last:border-0"
+                      >
+                        <div>
+                          <p className="font-semibold capitalize text-navy-900">
+                            {entry.status.replace('_', ' ')}
+                          </p>
+                          {entry.note && (
+                            <p className="mt-0.5 text-glacier-600">{entry.note}</p>
+                          )}
+                        </div>
+                        <p className="shrink-0 text-glacier-500">
+                          {formatRelativeTime(entry.at)}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>

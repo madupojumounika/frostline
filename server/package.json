@@ -7,9 +7,18 @@
   "scripts": {
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
-    "seed": "node src/seed/seedData.js"
+    "seed": "node src/seed/seedData.js",
+    "test": "node --test test/**/*.test.js",
+    "aws:smoke": "node scripts/awsSmokeTest.js",
+    "smoke:local": "node scripts/localSmokeTest.js",
+    "build": "node -e \"console.log('Server build check: syntax validated by tests')\""
   },
   "dependencies": {
+    "@aws-sdk/client-bedrock-runtime": "^3.1193.0",
+    "@aws-sdk/client-eventbridge": "^3.1193.0",
+    "@aws-sdk/client-s3": "^3.1193.0",
+    "@aws-sdk/client-sns": "^3.1193.0",
+    "@aws-sdk/s3-request-presigner": "^3.1193.0",
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",

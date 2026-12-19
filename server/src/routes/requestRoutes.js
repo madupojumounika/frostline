@@ -6,6 +6,7 @@ import {
   evaluateRequestMatch,
   assignRequest,
   updateRequestStatus,
+  getRequestAttachmentUrl,
 } from '../controllers/requestController.js';
 import { authenticate, authorize } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
@@ -41,6 +42,7 @@ router.post(
 );
 router.get('/', listEmergencyRequests);
 router.get('/:id', getEmergencyRequestById);
+router.get('/:id/attachment', getRequestAttachmentUrl);
 router.post('/:id/match', authorize(ROLES.ADMIN, ROLES.CITIZEN), evaluateRequestMatch);
 router.post('/:id/assign', authorize(ROLES.ADMIN), validate(assignRequestSchema), assignRequest);
 router.patch('/:id/status', validate(updateRequestStatusSchema), updateRequestStatus);

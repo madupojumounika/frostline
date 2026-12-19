@@ -11,6 +11,7 @@ import { evaluateMatchesForRequest, findBestAvailableVolunteer } from './matchin
 import { notificationService } from './cloud/notificationService.js';
 import { eventBusService } from './cloud/eventBusService.js';
 import { recordActivity } from './auditService.js';
+import { APPLICATION_EVENTS } from './cloud/eventBusService.js';
 
 let ioInstance = null;
 
@@ -324,7 +325,7 @@ export async function assignRequestCoordination({
     emitSocket('public:resources', 'resource:updated', { centerId: centerDoc._id });
   }
 
-  await eventBusService.publish('request.assigned', {
+  await eventBusService.publishApplicationEvent(APPLICATION_EVENTS.assigned, {
     requestId: request._id.toString(),
     centerId: centerDoc?._id?.toString() || null,
     volunteerId: lockedVolunteer?._id?.toString() || null,
@@ -369,6 +370,11 @@ export async function processVolunteerAssignmentDecision({
     await volunteerProfile.save();
 
     request.status = 'accepted';
+    request.statusTimeline.push({
+      status: 'accepted',
+      actorId: volunteerUser._id,
+      note: 'Volunteer accepted the assignment.',
+    });
     await request.save();
 
     await notificationService.send({
@@ -391,6 +397,11 @@ export async function processVolunteerAssignmentDecision({
     emitSocket(`user:${request.citizenId.toString()}`, 'request:updated', {
       requestId: request._id,
       status: request.status,
+    });
+    await eventBusService.publishApplicationEvent(APPLICATION_EVENTS.statusUpdated, {
+      requestId: request._id.toString(),
+      status: request.status,
+      timestamp: new Date().toISOString(),
     });
 
     return { assignment, request, reassignedTo: null };
@@ -567,6 +578,11 @@ export async function processVolunteerAssignmentDecision({
     request.resolvedBy = volunteerUser._id;
     request.resolutionNotes =
       notes || `Assistance completed and confirmed by volunteer ${volunteerUser.name}.`;
+    request.statusTimeline.push({
+      status: 'resolved',
+      actorId: volunteerUser._id,
+      note: request.resolutionNotes,
+    });
     await request.save();
 
     await notificationService.send({
@@ -602,8 +618,9 @@ export async function processVolunteerAssignmentDecision({
       status: request.status,
     });
 
-    await eventBusService.publish('request.resolved', {
+    await eventBusService.publishApplicationEvent(APPLICATION_EVENTS.resolved, {
       requestId: request._id.toString(),
+      status: request.status,
       volunteerId: volunteerProfile._id.toString(),
     });
 

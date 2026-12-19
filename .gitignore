@@ -9,6 +9,17 @@ server/node_modules/
 .env.*.local
 client/.env
 server/.env
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.*.example
+
+# Local credentials and private keys
+.aws/
+*.pem
+*.p12
+*.pfx
+*.key
 
 # Build outputs
 client/dist/

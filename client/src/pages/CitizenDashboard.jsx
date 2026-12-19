@@ -66,11 +66,23 @@ export default function CitizenDashboard() {
 
   const [showForm, setShowForm] = useState(searchParams.get('newRequest') === '1');
   const [attachmentFile, setAttachmentFile] = useState(null);
+  const [attachmentPreviewUrl, setAttachmentPreviewUrl] = useState(null);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [cancelTarget, setCancelTarget] = useState(null);
 
   useEffect(() => {
     if (searchParams.get('newRequest') === '1') setShowForm(true);
   }, [searchParams]);
+
+  useEffect(() => {
+    if (!attachmentFile) {
+      setAttachmentPreviewUrl(null);
+      return;
+    }
+    const previewUrl = URL.createObjectURL(attachmentFile);
+    setAttachmentPreviewUrl(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [attachmentFile]);
 
   const { data: requestsRes, isLoading: loadingRequests } = useQuery({
     queryKey: ['requests', 'citizen'],
@@ -147,12 +159,23 @@ export default function CitizenDashboard() {
       if (attachmentFile) {
         formData.append('attachment', attachmentFile);
       }
-      return (await api.post('/requests', formData)).data;
+      return (
+        await api.post('/requests', formData, {
+          onUploadProgress: (progressEvent) => {
+            if (!progressEvent.total) return;
+            setUploadProgress(
+              Math.min(100, Math.round((progressEvent.loaded * 100) / progressEvent.total))
+            );
+          },
+        })
+      ).data;
     },
     onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: ['requests'] });
       setShowForm(false);
       setAttachmentFile(null);
+      setAttachmentPreviewUrl(null);
+      setUploadProgress(0);
       reset();
       addToast({
         title: `Request ${res.request.referenceCode} Submitted`,
@@ -163,6 +186,7 @@ export default function CitizenDashboard() {
       });
     },
     onError: (err) => {
+      setUploadProgress(0);
       addToast({ title: 'Submission Failed', message: err.message, variant: 'error' });
     },
   });
@@ -357,6 +381,28 @@ export default function CitizenDashboard() {
                         onChange={(e) => setAttachmentFile(e.target.files?.[0] || null)}
                       />
                     </label>
+                    {attachmentPreviewUrl && (
+                      <div className="mt-2 overflow-hidden rounded-lg border border-glacier-200">
+                        <img
+                          src={attachmentPreviewUrl}
+                          alt="Emergency evidence preview"
+                          className="h-32 w-full object-cover"
+                        />
+                      </div>
+                    )}
+                    {uploadProgress > 0 && (
+                      <div className="mt-2">
+                        <div className="h-1.5 overflow-hidden rounded-full bg-glacier-100">
+                          <div
+                            className="h-full rounded-full bg-arctic-600 transition-all"
+                            style={{ width: `${uploadProgress}%` }}
+                          />
+                        </div>
+                        <p className="mt-1 text-[10px] text-glacier-500">
+                          Upload {uploadProgress}%
+                        </p>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>

@@ -3,6 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import path from 'path';
+import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { env } from './config/env.js';
 import { apiLimiter } from './middleware/rateLimiter.js';
@@ -22,6 +23,12 @@ const __dirname = path.dirname(__filename);
 
 export function createApp() {
   const app = express();
+  app.use((req, res, next) => {
+    const requestId = req.headers['x-request-id'] || crypto.randomUUID();
+    req.requestId = requestId;
+    res.setHeader('x-request-id', requestId);
+    next();
+  });
 
   app.use(
     helmet({
@@ -54,6 +61,8 @@ export function createApp() {
         storage: env.storageProvider,
         notifications: env.notificationProvider,
         eventBus: env.eventBusProvider,
+        bedrockConfigured: env.awsUseBedrock && Boolean(env.bedrockModelId),
+        snsTestMode: env.notificationProvider === 'sns' ? env.snsTestMode : null,
       },
     });
   });

@@ -281,7 +281,7 @@ export async function evaluateMatchesForRequest(request, options = {}) {
   });
 
   const eligible = scoredCandidates.filter((c) => c.hasRequiredCapacity);
-  const recommended = eligible[0] || scoredCandidates[0] || null;
+  const recommended = eligible[0] || null;
   const alternatives = scoredCandidates
     .filter((c) => !recommended || c.centerId.toString() !== recommended.centerId.toString())
     .slice(0, 3);

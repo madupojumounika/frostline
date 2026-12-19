@@ -1,0 +1,45 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Frostline optional AWS integration resources (no EC2 or database resources)
+
+Parameters:
+  BucketName:
+    Type: String
+  EventBusName:
+    Type: String
+    Default: frostline
+  SnsTopicName:
+    Type: String
+    Default: frostline-status
+
+Resources:
+  FrostlineUploadsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Ref BucketName
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+
+  FrostlineEventBus:
+    Type: AWS::Events::EventBus
+    Properties:
+      Name: !Ref EventBusName
+
+  FrostlineStatusTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Ref SnsTopicName
+
+Outputs:
+  BucketName:
+    Value: !Ref FrostlineUploadsBucket
+  EventBusName:
+    Value: !Ref FrostlineEventBus
+  SnsTopicArn:
+    Value: !Ref FrostlineStatusTopic
