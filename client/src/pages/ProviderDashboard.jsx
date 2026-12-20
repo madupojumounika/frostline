@@ -91,7 +91,7 @@ export default function ProviderDashboard() {
     setValue,
     watch,
     reset,
-    formState: { isSubmitting },
+    formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(centerSchema),
     defaultValues: {
@@ -208,6 +208,7 @@ export default function ProviderDashboard() {
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-navy-900">Centre Name</label>
                     <input {...register('name')} className="input-field" placeholder="e.g., Midtown Warming Refuge" />
+                    {errors.name && <p className="mt-1 text-[11px] text-rose-600">{errors.name.message}</p>}
                   </div>
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-navy-900">Facility Type</label>
@@ -225,10 +226,12 @@ export default function ProviderDashboard() {
                   <div className="sm:col-span-2">
                     <label className="mb-1 block text-xs font-semibold text-navy-900">Street Address</label>
                     <input {...register('address')} className="input-field" />
+                    {errors.address && <p className="mt-1 text-[11px] text-rose-600">{errors.address.message}</p>}
                   </div>
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-navy-900">City</label>
                     <input {...register('city')} className="input-field" />
+                    {errors.city && <p className="mt-1 text-[11px] text-rose-600">{errors.city.message}</p>}
                   </div>
                 </div>
 
@@ -245,10 +248,12 @@ export default function ProviderDashboard() {
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-navy-900">Desk Phone</label>
                     <input {...register('contactPhone')} className="input-field" />
+                    {errors.contactPhone && <p className="mt-1 text-[11px] text-rose-600">{errors.contactPhone.message}</p>}
                   </div>
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-navy-900">Hours</label>
                     <input {...register('operatingHours')} className="input-field" />
+                    {errors.operatingHours && <p className="mt-1 text-[11px] text-rose-600">{errors.operatingHours.message}</p>}
                   </div>
                 </div>
 

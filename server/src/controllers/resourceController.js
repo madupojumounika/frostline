@@ -2,33 +2,13 @@ import { ResourceCenter } from '../models/ResourceCenter.js';
 import { ResourceInventory } from '../models/ResourceInventory.js';
 import { EmergencyRequest } from '../models/EmergencyRequest.js';
 import { Assignment } from '../models/Assignment.js';
-import { ROLES, OUTDATED_HOURS_THRESHOLD } from '../config/constants.js';
+import { ROLES } from '../config/constants.js';
 import { ApiError } from '../utils/ApiError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { calculateDistanceKm } from '../utils/geo.js';
+import { enrichCenterWithFreshness } from '../utils/centerFreshness.js';
 import { processCenterAllocationDecision } from '../services/coordinationService.js';
 import { recordActivity } from '../services/auditService.js';
-
-function enrichCenterWithFreshness(center, inventory) {
-  const updatedAt = inventory?.lastUpdatedAt || center.lastUpdatedAt;
-  const hoursSinceUpdate = updatedAt
-    ? (Date.now() - new Date(updatedAt).getTime()) / (1000 * 60 * 60)
-    : 999;
-
-  const isOutdated = hoursSinceUpdate > OUTDATED_HOURS_THRESHOLD;
-  const effectiveVerification =
-    center.verificationStatus === 'verified' && isOutdated
-      ? 'outdated'
-      : center.verificationStatus;
-
-  return {
-    ...center,
-    inventory: inventory || null,
-    effectiveVerification,
-    isOutdated,
-    hoursSinceUpdate: Number(hoursSinceUpdate.toFixed(1)),
-  };
-}
 
 export const listResourceCenters = asyncHandler(async (req, res) => {
   const { city, region, status, verification, lat, lng, includeUnapproved } = req.query;

@@ -48,9 +48,15 @@ class LocalEventBusProvider {
 }
 
 export function createStableEventId(eventName, payload = {}) {
+  const transitionKey =
+    payload.transitionSeq !== undefined
+      ? `:seq=${payload.transitionSeq}`
+      : payload.timestamp
+      ? `:${payload.timestamp}`
+      : '';
   const seed =
     payload.eventId ||
-    `${eventName}:${payload.requestId || 'unknown'}:${payload.status || 'unknown'}`;
+    `${eventName}:${payload.requestId || 'unknown'}:${payload.status || 'unknown'}${transitionKey}`;
   return crypto.createHash('sha256').update(seed).digest('hex');
 }
 

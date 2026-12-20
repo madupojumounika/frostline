@@ -45,6 +45,11 @@ router.get('/:id', getEmergencyRequestById);
 router.get('/:id/attachment', getRequestAttachmentUrl);
 router.post('/:id/match', authorize(ROLES.ADMIN, ROLES.CITIZEN), evaluateRequestMatch);
 router.post('/:id/assign', authorize(ROLES.ADMIN), validate(assignRequestSchema), assignRequest);
-router.patch('/:id/status', validate(updateRequestStatusSchema), updateRequestStatus);
+router.patch(
+  '/:id/status',
+  authorize(ROLES.ADMIN, ROLES.CITIZEN),
+  validate(updateRequestStatusSchema),
+  updateRequestStatus
+);
 
 export default router;

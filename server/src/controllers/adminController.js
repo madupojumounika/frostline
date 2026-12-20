@@ -4,6 +4,7 @@ import { ResourceInventory } from '../models/ResourceInventory.js';
 import { VolunteerProfile } from '../models/VolunteerProfile.js';
 import { ActivityLog } from '../models/ActivityLog.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { enrichCenterWithFreshness } from '../utils/centerFreshness.js';
 import { runCriticalEscalationSweep } from '../services/coordinationService.js';
 
 export const getAdminOverview = asyncHandler(async (req, res) => {
@@ -57,10 +58,9 @@ export const getAdminOverview = asyncHandler(async (req, res) => {
   );
 
   const invMap = new Map(inventories.map((inv) => [inv.centerId?._id?.toString(), inv]));
-  const enrichedCenters = centers.map((c) => ({
-    ...c,
-    inventory: invMap.get(c._id.toString()) || null,
-  }));
+  const enrichedCenters = centers.map((c) =>
+    enrichCenterWithFreshness(c, invMap.get(c._id.toString()) || null)
+  );
 
   res.json({
     success: true,

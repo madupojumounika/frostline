@@ -55,6 +55,7 @@ export const getVolunteerDashboardData = asyncHandler(async (req, res) => {
       status: { $in: ['submitted', 'matched', 'escalated'] },
       assignedVolunteerId: null,
     })
+      .select('-contactName -contactPhone -citizenId')
       .sort({ urgency: -1, createdAt: -1 })
       .limit(25)
       .populate('recommendedCenterId', 'name address city location')

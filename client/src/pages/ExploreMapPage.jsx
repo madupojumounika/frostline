@@ -9,7 +9,7 @@ import { DashboardLayout } from '../components/layout/DashboardLayout';
 import { FrostlineMap } from '../components/map/FrostlineMap';
 import { OperatingStatusBadge, VerificationBadge } from '../components/ui/StatusBadge';
 import { CardSkeleton } from '../components/ui/Skeletons';
-import { formatCenterType, formatRelativeTime } from '../utils/formatters';
+import { formatCenterType, formatRelativeTime, getEffectiveVerification } from '../utils/formatters';
 
 export default function ExploreMapPage() {
   const { user } = useAuth();
@@ -112,7 +112,7 @@ export default function ExploreMapPage() {
 
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                     <VerificationBadge
-                      status={center.verificationStatus}
+                      status={getEffectiveVerification(center)}
                       isSimulated={center.isSimulated}
                     />
                     <span className="inline-flex items-center gap-1 text-[11px] text-glacier-500">
@@ -171,7 +171,7 @@ export default function ExploreMapPage() {
                   <div className="flex items-center gap-2">
                     <OperatingStatusBadge status={selectedItem.data.operatingStatus} />
                     <VerificationBadge
-                      status={selectedItem.data.verificationStatus}
+                      status={getEffectiveVerification(selectedItem.data)}
                       isSimulated={selectedItem.data.isSimulated}
                     />
                   </div>

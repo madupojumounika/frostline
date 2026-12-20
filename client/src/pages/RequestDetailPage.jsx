@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -15,9 +16,14 @@ import { useToast } from '../context/ToastContext';
 import { DashboardLayout } from '../components/layout/DashboardLayout';
 import { FrostlineMap } from '../components/map/FrostlineMap';
 import { WorkflowStepper } from '../components/ui/WorkflowStepper';
-import { UrgencyBadge, RequestStatusBadge } from '../components/ui/StatusBadge';
+import { UrgencyBadge, RequestStatusBadge, VerificationBadge } from '../components/ui/StatusBadge';
 import { CardSkeleton } from '../components/ui/Skeletons';
-import { CATEGORY_LABELS, ROLE_DASHBOARD_PATH, formatRelativeTime } from '../utils/formatters';
+import {
+  CATEGORY_LABELS,
+  ROLE_DASHBOARD_PATH,
+  formatRelativeTime,
+  getEffectiveVerification,
+} from '../utils/formatters';
 
 export default function RequestDetailPage() {
   const { id } = useParams();
@@ -61,10 +67,35 @@ export default function RequestDetailPage() {
     ? [reqDoc.location.coordinates[1], reqDoc.location.coordinates[0]]
     : [44.9778, -93.265];
   const attachmentQuery = useQuery({
-    queryKey: ['request-attachment', id],
-    queryFn: async () => (await api.get(`/requests/${id}/attachment`)).data,
+    queryKey: ['request-attachment', id, reqDoc?.attachmentKey],
+    queryFn: async () => {
+      const { data: meta } = await api.get(`/requests/${id}/attachment`);
+      if (meta?.provider === 'local' || meta?.url?.startsWith('/api/')) {
+        const binaryRes = await api.get(`/requests/${id}/attachment`, {
+          params: { download: 1 },
+          responseType: 'blob',
+        });
+        return {
+          ...meta,
+          objectUrl: URL.createObjectURL(binaryRes.data),
+        };
+      }
+      return meta;
+    },
     enabled: Boolean(reqDoc?.attachmentKey),
+    staleTime: 60 * 1000,
   });
+
+  useEffect(() => {
+    const objectUrl = attachmentQuery.data?.objectUrl;
+    return () => {
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+  }, [attachmentQuery.data?.objectUrl]);
+
+  const attachmentSrc = attachmentQuery.data?.objectUrl || attachmentQuery.data?.url || null;
 
   return (
     <DashboardLayout
@@ -118,7 +149,8 @@ export default function RequestDetailPage() {
                       <RefreshCw className="h-3.5 w-3.5" /> Re-Evaluate Match
                     </button>
                   )}
-                {!['resolved', 'cancelled'].includes(reqDoc.status) && (
+                {['citizen', 'admin'].includes(user?.role) &&
+                  !['resolved', 'cancelled'].includes(reqDoc.status) && (
                   <button
                     type="button"
                     onClick={() => confirmResolutionMutation.mutate()}
@@ -158,9 +190,9 @@ export default function RequestDetailPage() {
                   <p className="mt-2 text-glacier-500">Loading authorized evidence...</p>
                 ) : attachmentQuery.error ? (
                   <p className="mt-2 text-rose-700">Evidence could not be authorized.</p>
-                ) : attachmentQuery.data?.url ? (
+                ) : attachmentSrc ? (
                   <img
-                    src={attachmentQuery.data.url}
+                    src={attachmentSrc}
                     alt="Emergency evidence"
                     className="mt-2 max-h-64 w-full rounded-lg object-contain"
                   />
@@ -253,26 +285,45 @@ export default function RequestDetailPage() {
                   </div>
                 )}
 
-                {activeCenter && (
-                  <div className="rounded-xl border border-arctic-200 bg-arctic-50/40 p-4 text-xs">
-                    <div className="flex items-center justify-between">
-                      <span className="inline-flex items-center gap-1.5 font-semibold text-navy-900">
-                        <Building2 className="h-4 w-4 text-arctic-700" />
-                        {reqDoc.assignedCenterId ? 'Assigned Center' : 'Recommended Center'}
-                      </span>
-                      <Link
-                        to={`/resources/${activeCenter._id}`}
-                        className="font-semibold text-arctic-700 hover:underline"
-                      >
-                        Inspect Center →
-                      </Link>
+                {activeCenter && (() => {
+                  const activeVerification = getEffectiveVerification(activeCenter);
+                  return (
+                    <div className="rounded-xl border border-arctic-200 bg-arctic-50/40 p-4 text-xs space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-navy-900">
+                          <Building2 className="h-4 w-4 text-arctic-700" />
+                          {reqDoc.assignedCenterId ? 'Assigned Center' : 'Recommended Center'}
+                        </span>
+                        <Link
+                          to={`/resources/${activeCenter._id}`}
+                          className="font-semibold text-arctic-700 hover:underline"
+                        >
+                          Inspect Center →
+                        </Link>
+                      </div>
+                      <p className="text-sm font-semibold text-navy-900">
+                        {activeCenter.name}
+                      </p>
+                      <p className="text-glacier-600">{activeCenter.address}</p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <VerificationBadge
+                          status={activeVerification}
+                          isSimulated={activeCenter.isSimulated}
+                        />
+                        {activeCenter.lastUpdatedAt && (
+                          <span className="text-[11px] text-glacier-500">
+                            Stock updated {formatRelativeTime(activeCenter.lastUpdatedAt)}
+                          </span>
+                        )}
+                      </div>
+                      {activeVerification !== 'verified' && (
+                        <p className="rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-900">
+                          Match score does not guarantee live availability because this center&apos;s inventory is {activeVerification === 'outdated' ? 'overdue (>12h)' : 'unverified'}.
+                        </p>
+                      )}
                     </div>
-                    <p className="mt-1.5 text-sm font-semibold text-navy-900">
-                      {activeCenter.name}
-                    </p>
-                    <p className="text-glacier-600">{activeCenter.address}</p>
-                  </div>
-                )}
+                  );
+                })()}
 
                 {reqDoc.alternativeCenters?.length > 0 && (
                   <div className="space-y-1.5 pt-2 text-xs">
@@ -280,9 +331,12 @@ export default function RequestDetailPage() {
                     {reqDoc.alternativeCenters.map((alt, idx) => (
                       <div
                         key={alt.centerId || idx}
-                        className="flex items-center justify-between rounded-lg border border-glacier-200 px-3 py-2"
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-glacier-200 px-3 py-2"
                       >
-                        <span className="font-medium text-navy-900">{alt.centerName}</span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-medium text-navy-900">{alt.centerName}</span>
+                          <VerificationBadge status={alt.verificationStatus || 'unverified'} />
+                        </div>
                         <span className="font-mono text-[11px] text-glacier-600">
                           {alt.distanceKm} km • Score {alt.matchScore}
                         </span>

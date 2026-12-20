@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, CircleMarker, useMapEvents, useMap } from 'react-leaflet';
 import L from 'leaflet';
+import { getEffectiveVerification } from '../../utils/formatters';
 
 function createDivIcon(html, size = 30) {
   return L.divIcon({
@@ -117,6 +118,13 @@ export function FrostlineMap({
         {centers.map((c) => {
           const coords = c.location?.coordinates;
           if (!coords || coords.length < 2) return null;
+          const verification = getEffectiveVerification(c);
+          const verificationLabel =
+            verification === 'verified'
+              ? 'Verified Stock'
+              : verification === 'outdated'
+              ? 'Outdated (>12h)'
+              : 'Unverified';
           return (
             <Marker
               key={`center-${c._id}`}
@@ -131,7 +139,8 @@ export function FrostlineMap({
                   <p className="font-semibold text-navy-900">{c.name}</p>
                   <p className="text-glacier-700">{c.address}</p>
                   <p className="font-medium capitalize">
-                    Status: {c.operatingStatus} • {c.verificationStatus}
+                    Status: {c.operatingStatus} • {verificationLabel}
+                    {c.isSimulated ? ' (Simulated)' : ''}
                   </p>
                   {c.inventory && (
                     <p className="text-emerald-700 font-medium">

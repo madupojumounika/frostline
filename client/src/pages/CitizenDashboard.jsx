@@ -30,7 +30,7 @@ import {
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { EmptyState } from '../components/ui/EmptyState';
 import { CardSkeleton } from '../components/ui/Skeletons';
-import { CATEGORY_LABELS, formatRelativeTime } from '../utils/formatters';
+import { CATEGORY_LABELS, formatRelativeTime, getEffectiveVerification } from '../utils/formatters';
 
 const requestSchema = z.object({
   category: z.enum([
@@ -511,35 +511,55 @@ export default function CitizenDashboard() {
                   )}
                 </div>
 
-                {(primaryActive.assignedCenterId || primaryActive.recommendedCenterId) ? (
-                  <div className="mt-2 space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-sm font-semibold text-navy-900">
-                        {(primaryActive.assignedCenterId || primaryActive.recommendedCenterId).name}
-                      </p>
-                      <Link
-                        to={`/resources/${(primaryActive.assignedCenterId || primaryActive.recommendedCenterId)._id}`}
-                        className="shrink-0 text-xs font-semibold text-arctic-700 hover:underline"
-                      >
-                        Center Details →
-                      </Link>
-                    </div>
-                    <p className="text-xs text-glacier-700">
-                      {(primaryActive.assignedCenterId || primaryActive.recommendedCenterId).address}
-                    </p>
-                    {primaryActive.matchExplanation && (
-                      <p className="text-xs text-glacier-700 leading-relaxed">
-                        {primaryActive.matchExplanation}
-                      </p>
-                    )}
-                    {primaryActive.alternativeCenters?.length > 0 && (
-                      <div className="pt-2 text-[11px] text-glacier-500">
-                        Backup option: {primaryActive.alternativeCenters[0].centerName} (
-                        {primaryActive.alternativeCenters[0].distanceKm} km)
+                {(primaryActive.assignedCenterId || primaryActive.recommendedCenterId) ? (() => {
+                  const matchedCenter = primaryActive.assignedCenterId || primaryActive.recommendedCenterId;
+                  const matchedVerification = getEffectiveVerification(matchedCenter);
+                  return (
+                    <div className="mt-2 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-sm font-semibold text-navy-900">
+                          {matchedCenter.name}
+                        </p>
+                        <Link
+                          to={`/resources/${matchedCenter._id}`}
+                          className="shrink-0 text-xs font-semibold text-arctic-700 hover:underline"
+                        >
+                          Center Details →
+                        </Link>
                       </div>
-                    )}
-                  </div>
-                ) : (
+                      <p className="text-xs text-glacier-700">
+                        {matchedCenter.address}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                        <VerificationBadge
+                          status={matchedVerification}
+                          isSimulated={matchedCenter.isSimulated}
+                        />
+                        {matchedCenter.lastUpdatedAt && (
+                          <span className="text-[11px] text-glacier-500">
+                            Stock updated {formatRelativeTime(matchedCenter.lastUpdatedAt)}
+                          </span>
+                        )}
+                      </div>
+                      {matchedVerification !== 'verified' && (
+                        <p className="rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-900">
+                          Note: Match score reflects weighted criteria, but this listing&apos;s live availability is currently {matchedVerification === 'outdated' ? 'overdue (>12h)' : 'unverified'}. Confirm capacity before traveling.
+                        </p>
+                      )}
+                      {primaryActive.matchExplanation && (
+                        <p className="text-xs text-glacier-700 leading-relaxed">
+                          {primaryActive.matchExplanation}
+                        </p>
+                      )}
+                      {primaryActive.alternativeCenters?.length > 0 && (
+                        <div className="pt-2 text-[11px] text-glacier-500">
+                          Backup option: {primaryActive.alternativeCenters[0].centerName} (
+                          {primaryActive.alternativeCenters[0].distanceKm} km)
+                        </div>
+                      )}
+                    </div>
+                  );
+                })() : (
                   <p className="mt-2 text-xs text-glacier-600">
                     Awaiting center allocation by coordinator.
                   </p>
@@ -560,12 +580,18 @@ export default function CitizenDashboard() {
                         </p>
                       </div>
                       <span className="rounded-md bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700">
-                        Dispatched
+                        {primaryActive.status === 'assigned'
+                          ? 'Awaiting Acceptance'
+                          : primaryActive.status === 'accepted'
+                          ? 'Accepted'
+                          : primaryActive.status === 'in_progress'
+                          ? 'En Route / Assisting'
+                          : 'Dispatched'}
                       </span>
                     </div>
                   ) : (
                     <p className="mt-1 text-xs text-glacier-500">
-                      Matching nearest available verified volunteer...
+                      Awaiting volunteer claim or Emergency Coordinator dispatch.
                     </p>
                   )}
                 </div>
@@ -630,7 +656,7 @@ export default function CitizenDashboard() {
                       <OperatingStatusBadge status={c.operatingStatus} />
                     </div>
                     <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-                      <VerificationBadge status={c.effectiveVerification || c.verificationStatus} isSimulated={c.isSimulated} />
+                      <VerificationBadge status={getEffectiveVerification(c)} isSimulated={c.isSimulated} />
                       <a
                         href={dirUrl}
                         target="_blank"

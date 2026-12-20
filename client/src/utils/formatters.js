@@ -71,3 +71,16 @@ export function formatCenterType(type) {
   };
   return map[type] || 'Resource Center';
 }
+
+export const OUTDATED_HOURS_THRESHOLD = 12;
+
+export function getEffectiveVerification(center) {
+  if (!center) return 'unverified';
+  if (center.effectiveVerification) return center.effectiveVerification;
+  const updatedAt = center.inventory?.lastUpdatedAt || center.lastUpdatedAt;
+  if (center.verificationStatus === 'verified' && updatedAt) {
+    const hours = (Date.now() - new Date(updatedAt).getTime()) / (1000 * 60 * 60);
+    if (hours > OUTDATED_HOURS_THRESHOLD) return 'outdated';
+  }
+  return center.verificationStatus || 'unverified';
+}

@@ -8,7 +8,7 @@ export const registerSchema = z.object({
     .string()
     .min(8, 'Password must be at least 8 characters')
     .max(128),
-  role: z.enum([ROLES.CITIZEN, ROLES.VOLUNTEER, ROLES.PROVIDER, ROLES.ADMIN]).default(ROLES.CITIZEN),
+  role: z.enum([ROLES.CITIZEN, ROLES.VOLUNTEER, ROLES.PROVIDER]).default(ROLES.CITIZEN),
   phone: z.string().trim().max(30).optional().default(''),
   city: z.string().trim().max(80).optional().default('Minneapolis'),
   region: z.string().trim().max(80).optional().default('Metro Core'),

@@ -3,6 +3,7 @@ import { ResourceInventory } from '../models/ResourceInventory.js';
 import { EmergencyRequest } from '../models/EmergencyRequest.js';
 import { VolunteerProfile } from '../models/VolunteerProfile.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { enrichCenterWithFreshness } from '../utils/centerFreshness.js';
 
 export const getPublicNetworkOverview = asyncHandler(async (req, res) => {
   const [centers, inventories, activeRequests, availableVolunteersCount] = await Promise.all([
@@ -25,10 +26,9 @@ export const getPublicNetworkOverview = asyncHandler(async (req, res) => {
   ]);
 
   const invMap = new Map(inventories.map((i) => [i.centerId.toString(), i]));
-  const publicCenters = centers.map((c) => ({
-    ...c,
-    inventory: invMap.get(c._id.toString()) || null,
-  }));
+  const publicCenters = centers.map((c) =>
+    enrichCenterWithFreshness(c, invMap.get(c._id.toString()) || null)
+  );
 
   const anonymizedDemandZones = activeRequests.map((r) => ({
     id: r._id,
@@ -50,7 +50,7 @@ export const getPublicNetworkOverview = asyncHandler(async (req, res) => {
     success: true,
     isSimulatedDataset: publicCenters.some((c) => c.isSimulated),
     stats: {
-      verifiedCenters: publicCenters.filter((c) => c.verificationStatus === 'verified').length,
+      verifiedCenters: publicCenters.filter((c) => c.effectiveVerification === 'verified').length,
       openBeds: publicCenters.reduce((acc, c) => acc + (c.inventory?.bedsAvailable || 0), 0),
       activeVolunteers: availableVolunteersCount,
       activeDemandClusters: anonymizedDemandZones.length,

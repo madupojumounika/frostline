@@ -14,8 +14,18 @@ function signToken(user) {
   });
 }
 
+const ALLOWED_PUBLIC_ROLES = new Set([ROLES.CITIZEN, ROLES.VOLUNTEER, ROLES.PROVIDER]);
+
 export const register = asyncHandler(async (req, res) => {
   const { name, email, password, role, phone, city, region } = req.body;
+
+  if (role && !ALLOWED_PUBLIC_ROLES.has(role)) {
+    throw new ApiError(
+      403,
+      'Public registration is restricted to citizen, volunteer, and provider roles.'
+    );
+  }
+  const safeRole = role || ROLES.CITIZEN;
 
   const existing = await User.findOne({ email });
   if (existing) {
@@ -27,14 +37,14 @@ export const register = asyncHandler(async (req, res) => {
     name,
     email,
     passwordHash,
-    role,
+    role: safeRole,
     phone,
     city,
     region,
-    onboardingCompleted: role === ROLES.CITIZEN && Boolean(phone && city),
+    onboardingCompleted: safeRole === ROLES.CITIZEN && Boolean(phone && city),
   });
 
-  if (role === ROLES.VOLUNTEER) {
+  if (safeRole === ROLES.VOLUNTEER) {
     await VolunteerProfile.create({
       userId: user._id,
       city: city || 'Minneapolis',

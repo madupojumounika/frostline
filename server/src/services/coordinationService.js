@@ -106,11 +106,32 @@ export async function reserveCenterCapacity(centerId, request) {
   return { reserved: needed, inventory: updatedInventory, center };
 }
 
+const RESERVED_CAPACITY_FIELDS = [
+  'beds',
+  'blankets',
+  'clothing',
+  'foodPacks',
+  'waterUnits',
+  'heatingUnits',
+  'medicalKits',
+];
+
+export function hasReservedCapacity(reserved = {}) {
+  if (!reserved || typeof reserved !== 'object') return false;
+  return RESERVED_CAPACITY_FIELDS.some((field) => Number(reserved[field]) > 0);
+}
+
 export async function releaseCenterCapacity(centerId, reserved = {}) {
-  if (!centerId || !reserved) return null;
+  if (!centerId || !hasReservedCapacity(reserved)) return null;
 
   const updated = await ResourceInventory.findOneAndUpdate(
-    { centerId },
+    {
+      centerId,
+      bedsReserved: { $gte: reserved.beds || 0 },
+      blanketsReserved: { $gte: reserved.blankets || 0 },
+      clothingReserved: { $gte: reserved.clothing || 0 },
+      foodPacksReserved: { $gte: reserved.foodPacks || 0 },
+    },
     {
       $inc: {
         bedsAvailable: reserved.beds || 0,
@@ -164,8 +185,16 @@ export async function assignRequestCoordination({
       requestId: request._id,
       status: { $in: ['pending', 'accepted', 'in_progress'] },
     });
-    if (prevAssignment) {
-      await releaseCenterCapacity(request.assignedCenterId, prevAssignment.reservedCapacity);
+    const prevReserved = hasReservedCapacity(request.reservedCapacity)
+      ? request.reservedCapacity
+      : prevAssignment?.reservedCapacity;
+    if (hasReservedCapacity(prevReserved)) {
+      await releaseCenterCapacity(request.assignedCenterId, prevReserved);
+    }
+    request.reservedCapacity = {};
+    if (prevAssignment && hasReservedCapacity(prevAssignment.reservedCapacity)) {
+      prevAssignment.reservedCapacity = {};
+      await prevAssignment.save();
     }
   }
 
@@ -173,6 +202,7 @@ export async function assignRequestCoordination({
     const reservation = await reserveCenterCapacity(targetCenterId, request);
     reservedCapacity = reservation.reserved;
     centerDoc = reservation.center;
+    request.reservedCapacity = reservedCapacity;
   } else if (targetCenterId) {
     centerDoc = await ResourceCenter.findById(targetCenterId);
   }
@@ -265,6 +295,15 @@ export async function assignRequestCoordination({
   if (centerDoc) {
     request.centerAllocationStatus = 'pending';
   }
+  if (lockedVolunteer || centerDoc) {
+    request.statusTimeline.push({
+      status: request.status,
+      actorId: actor?._id || null,
+      note: `Assigned${centerDoc ? ` center ${centerDoc.name}` : ''}${
+        lockedVolunteer ? ` and volunteer ${lockedVolunteer.userId?.name || 'responder'}` : ''
+      }.`.trim(),
+    });
+  }
   await request.save();
 
   await notificationService.send({
@@ -327,6 +366,9 @@ export async function assignRequestCoordination({
 
   await eventBusService.publishApplicationEvent(APPLICATION_EVENTS.assigned, {
     requestId: request._id.toString(),
+    status: request.status,
+    transitionSeq: request.statusTimeline.length,
+    timestamp: new Date().toISOString(),
     centerId: centerDoc?._id?.toString() || null,
     volunteerId: lockedVolunteer?._id?.toString() || null,
   });
@@ -401,6 +443,7 @@ export async function processVolunteerAssignmentDecision({
     await eventBusService.publishApplicationEvent(APPLICATION_EVENTS.statusUpdated, {
       requestId: request._id.toString(),
       status: request.status,
+      transitionSeq: request.statusTimeline.length,
       timestamp: new Date().toISOString(),
     });
 
@@ -458,6 +501,11 @@ export async function processVolunteerAssignmentDecision({
 
         request.assignedVolunteerId = lockedNext._id;
         request.status = 'assigned';
+        request.statusTimeline.push({
+          status: 'assigned',
+          actorId: volunteerUser._id,
+          note: `Declined by ${volunteerUser.name}; auto-reassigned to ${lockedNext.userId?.name || 'backup volunteer'}.`,
+        });
         await request.save();
 
         reassignedTo = {
@@ -483,6 +531,11 @@ export async function processVolunteerAssignmentDecision({
     if (!reassignedTo) {
       request.assignedVolunteerId = null;
       request.status = request.assignedCenterId ? 'matched' : 'submitted';
+      request.statusTimeline.push({
+        status: request.status,
+        actorId: volunteerUser._id,
+        note: `Declined by ${volunteerUser.name}; awaiting coordinator reassignment.`,
+      });
       await request.save();
 
       const admins = await User.find({ role: ROLES.ADMIN, isActive: true }).select('_id');
@@ -512,6 +565,12 @@ export async function processVolunteerAssignmentDecision({
       requestId: request._id,
       status: request.status,
     });
+    await eventBusService.publishApplicationEvent(APPLICATION_EVENTS.statusUpdated, {
+      requestId: request._id.toString(),
+      status: request.status,
+      transitionSeq: request.statusTimeline.length,
+      timestamp: new Date().toISOString(),
+    });
 
     return { assignment, request, reassignedTo };
   }
@@ -530,6 +589,11 @@ export async function processVolunteerAssignmentDecision({
     await volunteerProfile.save();
 
     request.status = 'in_progress';
+    request.statusTimeline.push({
+      status: 'in_progress',
+      actorId: volunteerUser._id,
+      note: notes || `Volunteer ${volunteerUser.name} started assistance.`,
+    });
     await request.save();
 
     await notificationService.send({
@@ -552,6 +616,12 @@ export async function processVolunteerAssignmentDecision({
     emitSocket(`user:${request.citizenId.toString()}`, 'request:updated', {
       requestId: request._id,
       status: request.status,
+    });
+    await eventBusService.publishApplicationEvent(APPLICATION_EVENTS.statusUpdated, {
+      requestId: request._id.toString(),
+      status: request.status,
+      transitionSeq: request.statusTimeline.length,
+      timestamp: new Date().toISOString(),
     });
 
     return { assignment, request };
@@ -621,6 +691,8 @@ export async function processVolunteerAssignmentDecision({
     await eventBusService.publishApplicationEvent(APPLICATION_EVENTS.resolved, {
       requestId: request._id.toString(),
       status: request.status,
+      transitionSeq: request.statusTimeline.length,
+      timestamp: new Date().toISOString(),
       volunteerId: volunteerProfile._id.toString(),
     });
 
@@ -676,20 +748,47 @@ export async function processCenterAllocationDecision({
     return { request, alternativeRecommended: null };
   }
 
+  const previousRequest = await EmergencyRequest.findOneAndUpdate(
+    {
+      _id: request._id,
+      assignedCenterId: center._id,
+    },
+    {
+      $set: {
+        centerAllocationStatus: 'rejected',
+        assignedCenterId: null,
+        reservedCapacity: {},
+      },
+    },
+    { new: false }
+  );
+
+  if (!previousRequest) {
+    throw new ApiError(409, 'This centre allocation has already been processed.');
+  }
+
   const activeAssignment = await Assignment.findOne({
     requestId: request._id,
     centerId: center._id,
     status: { $in: ['pending', 'accepted', 'in_progress'] },
   });
 
-  if (activeAssignment) {
-    await releaseCenterCapacity(center._id, activeAssignment.reservedCapacity);
+  const reservedToRelease = hasReservedCapacity(previousRequest.reservedCapacity)
+    ? previousRequest.reservedCapacity
+    : activeAssignment?.reservedCapacity;
+
+  if (hasReservedCapacity(reservedToRelease)) {
+    await releaseCenterCapacity(center._id, reservedToRelease);
+  }
+
+  if (activeAssignment && hasReservedCapacity(activeAssignment.reservedCapacity)) {
     activeAssignment.reservedCapacity = {};
     await activeAssignment.save();
   }
 
   request.centerAllocationStatus = 'rejected';
   request.assignedCenterId = null;
+  request.reservedCapacity = {};
 
   const rematch = await evaluateMatchesForRequest(request, {
     excludeCenterIds: [center._id],
@@ -701,6 +800,15 @@ export async function processCenterAllocationDecision({
     request.matchExplanation = `Re-routed after ${center.name} declined (${reason || 'capacity change'}): ${rematch.recommended.reason}`;
     request.alternativeCenters = rematch.alternatives;
   }
+  request.statusTimeline.push({
+    status: request.status,
+    actorId: providerUser._id,
+    note: `${center.name} rejected allocation (${reason || 'capacity change'}); ${
+      rematch.recommended
+        ? `re-routed recommendation to ${rematch.recommended.centerName}.`
+        : 'no alternative center available.'
+    }`,
+  });
   await request.save();
 
   const admins = await User.find({ role: ROLES.ADMIN, isActive: true }).select('_id');
@@ -754,7 +862,18 @@ export async function runCriticalEscalationSweep(actor = null) {
     reqDoc.status = 'escalated';
     reqDoc.escalatedAt = new Date();
     reqDoc.escalationReason = `Unresolved critical request exceeded ${env.criticalEscalationMinutes}-minute SLA.`;
+    reqDoc.statusTimeline.push({
+      status: 'escalated',
+      actorId: actor?._id || null,
+      note: reqDoc.escalationReason,
+    });
     await reqDoc.save();
+    await eventBusService.publishApplicationEvent(APPLICATION_EVENTS.statusUpdated, {
+      requestId: reqDoc._id.toString(),
+      status: reqDoc.status,
+      transitionSeq: reqDoc.statusTimeline.length,
+      timestamp: new Date().toISOString(),
+    });
     escalated.push(reqDoc);
 
     await notificationService.sendMany(

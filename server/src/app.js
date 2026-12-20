@@ -2,9 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
-import path from 'path';
 import crypto from 'crypto';
-import { fileURLToPath } from 'url';
 import { env } from './config/env.js';
 import { apiLimiter } from './middleware/rateLimiter.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
@@ -17,9 +15,6 @@ import adminRoutes from './routes/adminRoutes.js';
 import analyticsRoutes from './routes/analyticsRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import publicRoutes from './routes/publicRoutes.js';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 export function createApp() {
   const app = express();
@@ -49,8 +44,6 @@ export function createApp() {
   if (env.nodeEnv !== 'test') {
     app.use(morgan('dev'));
   }
-
-  app.use('/uploads', express.static(path.resolve(__dirname, '../../', env.uploadDir)));
 
   app.get('/api/health', (_req, res) => {
     res.json({

@@ -227,10 +227,10 @@ export async function evaluateMatchesForRequest(request, options = {}) {
     }
     reasonParts.push(
       effectiveVerification === 'verified'
-        ? 'verified stock'
+        ? 'verified live stock'
         : effectiveVerification === 'outdated'
-        ? 'inventory update overdue'
-        : 'unverified listing'
+        ? 'inventory update overdue (>12h) — live availability unconfirmed'
+        : 'unverified listing — live availability unconfirmed'
     );
     reasonParts.push(`${distanceKm} km away`);
     if (nearbyVolunteerCount > 0) {
@@ -250,6 +250,7 @@ export async function evaluateMatchesForRequest(request, options = {}) {
       region: center.region,
       operatingStatus: center.operatingStatus,
       verificationStatus: effectiveVerification,
+      isOutdated: freshness.isStale,
       isSimulated: center.isSimulated,
       coordinates: center.location?.coordinates,
       hasRequiredCapacity: capacityEval.hasRequiredCapacity,

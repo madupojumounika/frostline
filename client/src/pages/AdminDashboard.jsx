@@ -25,7 +25,7 @@ import {
   VerificationBadge,
 } from '../components/ui/StatusBadge';
 import { KpiGridSkeleton } from '../components/ui/Skeletons';
-import { CATEGORY_LABELS, formatRelativeTime } from '../utils/formatters';
+import { CATEGORY_LABELS, formatRelativeTime, getEffectiveVerification } from '../utils/formatters';
 
 export default function AdminDashboard() {
   const { addToast } = useToast();
@@ -330,7 +330,7 @@ export default function AdminDashboard() {
                   <div className="flex flex-wrap gap-1.5">
                     <OperatingStatusBadge status={selectedMapItem.data.operatingStatus} />
                     <VerificationBadge
-                      status={selectedMapItem.data.verificationStatus}
+                      status={getEffectiveVerification(selectedMapItem.data)}
                       isSimulated={selectedMapItem.data.isSimulated}
                     />
                   </div>
@@ -518,7 +518,7 @@ export default function AdminDashboard() {
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <VerificationBadge status={c.verificationStatus} isSimulated={c.isSimulated} />
+                    <VerificationBadge status={getEffectiveVerification(c)} isSimulated={c.isSimulated} />
                     {(!c.isApprovedByAdmin || c.verificationStatus !== 'verified') && (
                       <button
                         type="button"
@@ -617,6 +617,20 @@ export default function AdminDashboard() {
               <p className="text-navy-900">
                 {inspectRequest.matchExplanation || 'Click Re-Evaluate Match to score candidates.'}
               </p>
+              {(inspectRequest.assignedCenterId || inspectRequest.recommendedCenterId) && (() => {
+                const matched = inspectRequest.assignedCenterId || inspectRequest.recommendedCenterId;
+                const matchedVerif = getEffectiveVerification(matched);
+                return (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <VerificationBadge status={matchedVerif} isSimulated={matched.isSimulated} />
+                    {matchedVerif !== 'verified' && (
+                      <span className="text-[11px] font-medium text-amber-800">
+                        Live inventory unconfirmed ({matchedVerif === 'outdated' ? 'update >12h old' : 'unverified listing'}).
+                      </span>
+                    )}
+                  </div>
+                );
+              })()}
               {inspectRequest.matchBreakdown && (
                 <div className="grid grid-cols-3 gap-2 pt-1 font-mono text-[11px] text-glacier-700 sm:grid-cols-6">
                   <div>Cap: {inspectRequest.matchBreakdown.capacity}/32</div>

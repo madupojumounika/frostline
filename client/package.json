@@ -19,7 +19,8 @@
     "react-dom": "^18.3.1",
     "react-hook-form": "^7.53.0",
     "react-leaflet": "^4.2.1",
-    "react-router-dom": "^6.26.2",
+    "react-router": "^7.18.8",
+    "react-router-dom": "^7.18.8",
     "recharts": "^2.12.7",
     "socket.io-client": "^4.7.5",
     "zod": "^3.23.8"

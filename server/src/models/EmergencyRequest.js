@@ -150,6 +150,15 @@ const emergencyRequestSchema = new mongoose.Schema(
       enum: ['none', 'pending', 'accepted', 'rejected'],
       default: 'none',
     },
+    reservedCapacity: {
+      beds: { type: Number, default: 0, min: 0 },
+      blankets: { type: Number, default: 0, min: 0 },
+      clothing: { type: Number, default: 0, min: 0 },
+      foodPacks: { type: Number, default: 0, min: 0 },
+      waterUnits: { type: Number, default: 0, min: 0 },
+      heatingUnits: { type: Number, default: 0, min: 0 },
+      medicalKits: { type: Number, default: 0, min: 0 },
+    },
     escalatedAt: {
       type: Date,
       default: null,

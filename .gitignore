@@ -40,4 +40,6 @@ Thumbs.db
 .vscode/
 .idea/
 
-docs/
+docs/*
+!docs/ARCHITECTURE.md
+!docs/PROGRESS_REPORT.md

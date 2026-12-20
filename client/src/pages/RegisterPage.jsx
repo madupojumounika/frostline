@@ -10,7 +10,6 @@ import {
   User,
   Truck,
   Building2,
-  Shield,
   Eye,
   EyeOff,
   CheckCircle2,
@@ -23,7 +22,7 @@ const registerSchema = z.object({
   name: z.string().min(2, 'Full name is required'),
   email: z.string().email('Enter a valid email address'),
   password: z.string().min(8, 'Minimum 8 characters'),
-  role: z.enum(['citizen', 'volunteer', 'provider', 'admin']),
+  role: z.enum(['citizen', 'volunteer', 'provider']),
   phone: z.string().min(7, 'Phone number is required'),
   city: z.string().min(2, 'City is required'),
   region: z.string().min(2, 'Region is required'),
@@ -51,19 +50,12 @@ const ROLE_OPTIONS = [
     icon: Building2,
     badge: 'from-emerald-500 to-teal-600',
   },
-  {
-    id: 'admin',
-    title: 'Emergency Coordinator',
-    desc: 'Operate the regional command map, verify centres, and oversee critical dispatches.',
-    icon: Shield,
-    badge: 'from-blue-600 to-indigo-700',
-  },
 ];
 
 export default function RegisterPage() {
   const [searchParams] = useSearchParams();
   const initialRole = searchParams.get('role');
-  const validInitial = ['citizen', 'volunteer', 'provider', 'admin'].includes(initialRole)
+  const validInitial = ['citizen', 'volunteer', 'provider'].includes(initialRole)
     ? initialRole
     : 'citizen';
 

@@ -9,6 +9,7 @@ import { EmergencyRequest } from '../models/EmergencyRequest.js';
 import { Assignment } from '../models/Assignment.js';
 import { Notification } from '../models/Notification.js';
 import { ActivityLog } from '../models/ActivityLog.js';
+import { OutboxEvent } from '../models/OutboxEvent.js';
 import { evaluateMatchesForRequest } from '../services/matchingService.js';
 
 async function seedDatabase() {
@@ -24,6 +25,7 @@ async function seedDatabase() {
     Assignment.deleteMany({}),
     Notification.deleteMany({}),
     ActivityLog.deleteMany({}),
+    OutboxEvent.deleteMany({}),
   ]);
 
   const demoPasswordHash = await User.hashPassword('FrostlineDemo!2026');
@@ -373,6 +375,10 @@ async function seedDatabase() {
       contactPhone: citizen.phone,
       isSimulated: true,
       createdAt: hoursAgo(0.4),
+      statusTimeline: [
+        { status: 'submitted', actorId: citizen._id, at: hoursAgo(0.4), note: 'Citizen submitted emergency shelter request.' },
+        { status: 'matched', actorId: citizen._id, at: hoursAgo(0.39), note: 'Matched to North Loop Municipal Warming Hub.' },
+      ],
     },
     {
       referenceCode: 'FL-24002',
@@ -396,6 +402,10 @@ async function seedDatabase() {
       contactPhone: citizen2.phone,
       isSimulated: true,
       createdAt: hoursAgo(1.2),
+      statusTimeline: [
+        { status: 'submitted', actorId: citizen2._id, at: hoursAgo(1.2), note: 'Citizen submitted critical heating request.' },
+        { status: 'escalated', actorId: null, at: hoursAgo(0.2), note: 'Unresolved critical request exceeded 30-minute SLA.' },
+      ],
     },
     {
       referenceCode: 'FL-24003',
@@ -420,6 +430,12 @@ async function seedDatabase() {
       contactPhone: citizen2.phone,
       isSimulated: true,
       createdAt: hoursAgo(2.5),
+      statusTimeline: [
+        { status: 'submitted', actorId: citizen2._id, at: hoursAgo(2.5), note: 'Citizen submitted blanket and clothing request.' },
+        { status: 'assigned', actorId: admin._id, at: hoursAgo(2.4), note: 'Assigned St. Paul Riverfront Relief Depot and Priya Nair.' },
+        { status: 'accepted', actorId: volunteer3User._id, at: hoursAgo(2.2), note: 'Volunteer accepted dispatch.' },
+        { status: 'in_progress', actorId: volunteer3User._id, at: hoursAgo(1.8), note: 'En route with thermal blankets and coat kits.' },
+      ],
     },
     {
       referenceCode: 'FL-24004',
@@ -553,7 +569,7 @@ async function seedDatabase() {
       action: 'ASSISTANCE_IN_PROGRESS',
       entityType: 'assignment',
       entityId: activeAssignment._id,
-      summary: 'Elena/Priya dispatch en route with thermal blankets for FL-24003.',
+      summary: 'Priya Nair dispatch en route with thermal blankets for FL-24003.',
     },
   ]);
 
