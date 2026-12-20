@@ -17,7 +17,7 @@ async function startServer() {
 
   const io = new SocketIOServer(server, {
     cors: {
-      origin: env.clientUrl.split(',').map((s) => s.trim()),
+      origin: env.clientUrl.split(',').map((s) => s.trim().replace(/\/+$/, '')),
       credentials: true,
     },
   });

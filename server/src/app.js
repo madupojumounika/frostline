@@ -18,6 +18,7 @@ import publicRoutes from './routes/publicRoutes.js';
 
 export function createApp() {
   const app = express();
+  app.set('trust proxy', 1);
   app.use((req, res, next) => {
     const requestId = req.headers['x-request-id'] || crypto.randomUUID();
     req.requestId = requestId;
@@ -33,7 +34,7 @@ export function createApp() {
 
   app.use(
     cors({
-      origin: env.clientUrl.split(',').map((s) => s.trim()),
+      origin: env.clientUrl.split(',').map((s) => s.trim().replace(/\/+$/, '')),
       credentials: true,
     })
   );
@@ -44,6 +45,15 @@ export function createApp() {
   if (env.nodeEnv !== 'test') {
     app.use(morgan('dev'));
   }
+
+  app.get('/', (_req, res) => {
+    res.json({
+      success: true,
+      service: 'frostline-api',
+      status: 'ok',
+      health: '/api/health',
+    });
+  });
 
   app.get('/api/health', (_req, res) => {
     res.json({

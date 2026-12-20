@@ -159,6 +159,16 @@ cd client
 npm run build
 ```
 
+## 🌐 Live Deployment & Demo Access
+
+- **Frontend (Vercel):** https://frostline-lemon.vercel.app
+- **Backend API (Render):** https://frostline-3wkr.onrender.com/api/health
+- **Demo Accounts *(Simulated Dataset — Password: `FrostlineDemo!2026`)*:**
+  - Citizen: `citizen@frostline.demo`
+  - Volunteer: `volunteer@frostline.demo`
+  - Resource Provider: `provider@frostline.demo`
+  - Admin EOC: `admin@frostline.demo`
+
 ## 👨‍💻 Team DevGit
 
 Built by **Team DevGit** for **Winter Hacks 2026**, organized by WeMakeDevs × AWS Builder Center.

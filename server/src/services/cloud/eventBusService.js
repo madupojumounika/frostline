@@ -120,29 +120,40 @@ class AwsEventBridgeProvider extends LocalEventBusProvider {
         timestamp: event.createdAt?.toISOString?.() || new Date().toISOString(),
         status: event.payload.status,
       };
-      const response = await this.client.send(new PutEventsCommand({
-        Entries: [{
-          Source: 'frostline.api',
-          DetailType: event.eventName,
-          EventBusName: env.eventBusName,
-          Detail: JSON.stringify(detail),
-        }],
-      }));
-      const failure = response.FailedEntryCount > 0
-        ? response.EntryResponses?.find((entry) => entry.ErrorCode)
-        : null;
+      try {
+        const response = await this.client.send(new PutEventsCommand({
+          Entries: [{
+            Source: 'frostline.api',
+            DetailType: event.eventName,
+            EventBusName: env.eventBusName,
+            Detail: JSON.stringify(detail),
+          }],
+        }));
+        const failure = response.FailedEntryCount > 0
+          ? response.EntryResponses?.find((entry) => entry.ErrorCode)
+          : null;
 
-      if (failure) {
+        if (failure) {
+          event.status = 'failed';
+          event.lastError = `${failure.ErrorCode || 'UnknownError'}:${failure.ErrorMessage || ''}`;
+          event.attemptCount += 1;
+          await event.save();
+        } else {
+          event.status = 'delivered';
+          event.deliveredAt = new Date();
+          event.attemptCount += 1;
+          event.lastError = '';
+          await event.save();
+        }
+      } catch (error) {
         event.status = 'failed';
-        event.lastError = `${failure.ErrorCode || 'UnknownError'}:${failure.ErrorMessage || ''}`;
+        event.lastError = error?.name || 'PutEventsFailed';
         event.attemptCount += 1;
-        await event.save();
-      } else {
-        event.status = 'delivered';
-        event.deliveredAt = new Date();
-        event.attemptCount += 1;
-        event.lastError = '';
-        await event.save();
+        await event.save().catch(() => {});
+        console.error('[Frostline] EventBridge PutEvents failed', {
+          errorCategory: error?.name || 'unknown',
+          eventName: event.eventName,
+        });
       }
     }
   }

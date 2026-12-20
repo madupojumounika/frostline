@@ -14,14 +14,23 @@ server/.env
 !**/.env.example
 !**/.env.*.example
 
-# Local credentials and private keys
+# Local credentials, installers, and private keys
 .aws/
+/aws/
+server/aws/
 *.pem
 *.p12
 *.pfx
 *.key
+*.zip
+*.tar.gz
+*.tgz
+*.msi
+*.exe
 
-# Build outputs
+# Build & deploy outputs
+.vercel/
+coverage/
 client/dist/
 dist/
 build/

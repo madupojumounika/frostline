@@ -95,7 +95,6 @@ export async function classifyCitizenRequest({ description, peopleCount, categor
   try {
     const client = new BedrockRuntimeClient({
       region: env.awsRegion || undefined,
-      abortSignal: controller.signal,
     });
     const prompt = [
       'You are a strict JSON extraction assistant.',
@@ -103,7 +102,8 @@ export async function classifyCitizenRequest({ description, peopleCount, categor
       'Return only a valid JSON object with category, severity, explanation, recommendedAction, requiredResources, priority, responsePriority, suggestedDepartment, confidence, resourceTypes, quantities, summary, and advisoryUrgency.',
       `resourceTypes must be selected only from: ${allowedResourceTypes.join(', ')}`,
       'category must be selected only from the same allowed resource categories.',
-      'severity must be Low, Medium, High, or Critical.',
+      'severity and priority must each be Low, Medium, High, or Critical.',
+      'advisoryUrgency must be low, medium, high, or critical.',
       'responsePriority must be immediate, high, or routine.',
       'quantities may contain people, blankets, warmClothing, foodPacks, waterUnits, heatingUnits, and medicalKits.',
       'Do not invent locations, stock, volunteers, or emergency-service actions.',

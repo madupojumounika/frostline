@@ -283,6 +283,12 @@ export const getRequestAttachmentUrl = asyncHandler(async (req, res) => {
     throw new ApiError(404, 'No attachment is stored for this request.');
   }
 
+  const storedProvider = requestDoc.attachmentMetadata?.provider;
+  const activeProvider = storageService.providerName || 'local';
+  if (storedProvider && storedProvider !== activeProvider) {
+    throw new ApiError(404, 'Attachment is unavailable in the active storage mode.');
+  }
+
   const downloadMode = req.query?.download === '1' || req.query?.raw === '1';
   const requestId = extractRefId(requestDoc._id) || req.params.id;
 
